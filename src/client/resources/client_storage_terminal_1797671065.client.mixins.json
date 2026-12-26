@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "cn.autoforged.client_storage_terminal_1797671065.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientPacketListenerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

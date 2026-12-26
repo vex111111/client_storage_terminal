@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "client_storage_terminal_1797671065",
+  "version": "${version}",
+  "name": "客户端容器终端",
+  "description": "This is an example description! Tell everyone what your mod is about!",
+  "authors": [
+    "1975207835@qq.com"
+  ],
+  "contact": {
+    "homepage": "https://fabricmc.net/",
+    "sources": "https://github.com/FabricMC/fabric-example-mod"
+  },
+  "license": "CC0-1.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "cn.autoforged.client_storage_terminal_1797671065.ExampleMod"
+    ],
+    "client": [
+      "cn.autoforged.client_storage_terminal_1797671065.client.ExampleModClient"
+    ],
+    "fabric-datagen": [
+      "cn.autoforged.client_storage_terminal_1797671065.datagen.ModDataGenerator"
+    ]
+  },
+  "mixins": [
+    "client_storage_terminal_1797671065.mixins.json",
+    {
+      "config": "client_storage_terminal_1797671065.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
