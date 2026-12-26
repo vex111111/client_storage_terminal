@@ -1,52 +1,115 @@
-# 客户端容器终端（Client Storage Terminal）
+# Client Storage Terminal
 
-纯客户端实现的 AE2 风格假终端：玩家右键工作台时，客户端扫描工作台附近 5x5 范围内的木桶、箱子与潜影盒，逐个向服务端发包打开容器读取内容后立即关闭，把物品按「物品 ID + 组件」聚合显示在终端 GUI 中。终端内的物品全部是客户端假物品，不真实存在于工作台；只有点击取出/存入时才会向对应容器发送真实的容器点击包执行转移。
+A client-side Minecraft Fabric mod that turns a nearby crafting table into one unified storage terminal.
 
-## 使用方式
+Right-click a crafting table to open a single screen that aggregates every nearby chest, barrel and shulker box. Take items out, put items in, defragment partial stacks, and jump to the vanilla crafting screen — without opening each container one by one.
 
-1. 站在工作台旁右键工作台（默认触发，纯客户端拦截，不会打开原版工作台界面）。
-2. 终端 GUI 会显示：
-   - 顶部搜索框：按物品名称过滤聚合列表。
-   - 聚合网格：9×5 格，显示物品图标与数量角标（数量超过 999 显示为 `1.2k` 形式）；显示「占用 / 空闲」格子计数。
-   - 右侧配方预览 3×3 与产物槽；「填配方」按钮进行本地模拟配方摆放。
-   - 下方玩家背包：点击存入单个，Shift+左键存入一组。
-   - 「刷新」按钮：重新扫描并聚合附近容器。
-3. 点击聚合物品：
-   - 左键 / 右键：从对应容器取出 1 个物品。
-   - Shift + 左键：从对应容器取出一组（整格堆叠）。
-4. 存入策略：先补满容器内已有同类部分堆叠，再放入空槽位。
-5. 读取超时（默认 60 tick，约 3 秒）：屏幕显示一行小字提示，立即中断读取任务并放弃未完成容器。
-6. 双箱（大箱子）只打开一次并按一个 54 格容器处理，避免重复读取。
+No server-side installation required. The mod only uses vanilla container interactions, so it works on any server that allows normal chest access.
 
-## 配置指令
+## Features
 
-`/cst config` 为纯客户端指令，仅修改本机终端参数，不向服务端发送任何数据包；配置保存在本地 `config/client_storage_terminal.json`。
+### Aggregated view
+- Right-click a crafting table to open the terminal
+- Automatically scans nearby chests (including double chests), barrels and shulker boxes
+- Same item from different containers is merged into one entry with a total count
+- Search box to filter items by name
+- Mouse wheel to scroll the item grid
+- Hover an item to see its tooltip and total count
 
-- `/cst config`：查看当前配置。
-- `/cst config radius <1-8>`：水平扫描半径（默认 2，即 5×5）。
-- `/cst config vertical <0-4>`：垂直扫描层数（默认 ±1）。
-- `/cst config timeout <5-1200>`：读取超时 tick（默认 60）。
-- `/cst config enabled true|false`：是否启用右键工作台触发终端（禁用后恢复原版工作台）。
-- `/cst config reset`：恢复默认配置。
+### Take and deposit
+- Terminal grid: left / right click to take 1, Shift + left click to take a whole stack
+- Player inventory: left / right click to deposit 1, Shift + left click to deposit a whole stack
+- Automatically picks a mergeable slot or an empty slot
+- Status messages when an item is gone, the inventory is full, or containers have no room
 
-## 读取机制
+### Defragment ("整理碎片")
+One click merges partial stacks of the same item across the container group into full stacks, freeing up slots. Only items that actually have partial stacks are touched; your player inventory is left alone.
 
-- 对每个目标容器发送 `ServerboundUseItemOnPacket`（模拟交互打开容器）。
-- 拦截服务端返回的 `ClientboundOpenScreenPacket` 与 `ClientboundContainerSetContentPacket`，不在客户端真正打开容器界面，只记录容器槽位内容并按 `item_id + components` 聚合，同时跟踪每个物品来源的容器坐标与槽位索引。
-- 读取完成后立即发送 `ServerboundContainerClosePacket` 关闭容器，继续下一个。
-- 取出 / 存入时重新短暂打开目标容器，发送真实 `ServerboundContainerClickPacket` 完成实际转移，再关闭容器；通过故意不匹配 `stateId` 让服务端回发完整容器内容，以便即时刷新聚合列表、格子占用计数与客户端背包显示。
-- 大箱子基于 `ChestBlock.TYPE` / `ChestBlock.getConnectedBlockPos` 归并为一个容器坐标，保证同一双箱只读一次。
+### Vanilla crafting table
+A button at the top of the terminal switches straight to the vanilla crafting screen — no need to close the terminal and right-click the table again.
 
-## 适用场景与限制（重要）
+## Commands
 
-- **仅适用于原版 / 生存模式的单人世界与受信任的小范围多人服务器**：读取依赖客户端主动向服务端发送「使用方块」与「点击容器槽位」数据包，属于客户端发包模拟交互。
-- **多人服务器可能被反作弊或权限插件拦截**：部分服务器会校验交互频率、反连点、改包检测、延迟补偿或禁止快速开关容器；被拦截时可能读取失败、超时或操作不生效，本模组不绕过任何服务端权限校验。
-- 客户端不修改服务端规则；容器距离、权限、领地保护、观察者模式限制仍由服务端决定。
-- 所有 GUI 中展示的聚合物品均为客户端假物品，不占真实背包/容器；点击后以服务端实际结算结果为准。
-- **JEI 配方填入为尽力兼容**：当前通过客户端配方书（含已同步的配方展示条目）解析可合成的有序/无序配方，并在终端右侧本地模拟摆放 3×3 合成栏，不发送任何数据包，也不会真正打开或占用工作台。JEI 未安装、配方类型不支持或解析失败时静默跳过并在屏幕提示「不支持的配方」。
+| Command | Description |
+|---|---|
+| `/cst config` | Show current configuration |
+| `/cst config radius <1-8>` | Horizontal scan radius (blocks) |
+| `/cst config vertical <0-4>` | Vertical scan range (±blocks) |
+| `/cst config timeout <5-1200>` | Read timeout (ticks) |
+| `/cst config enabled true\|false` | Enable/disable right-click-to-open |
+| `/cst config reset` | Restore defaults |
 
-## 运行与验证状态
+Configuration is stored locally in `config/client_storage_terminal.json`. Nothing is uploaded.
 
-- 仅客户端功能，全部客户端类位于 `src/client/java`，服务端不会加载客户端 GUI / 输入代码。
-- 已实现：右键工作台触发、5×5 扫描、双箱去重、发包读取与关闭、60 tick 超时中断与提示、聚合列表与搜索、占用/空闲计数、取出（单/组）、存入（单/组，先补堆叠再空槽）、`/cst config` 本地配置、配方本地模拟填充。
-- 尚未实机验证：需在客户端环境进入世界放置木桶/箱子/潜影盒后手动测试读取、取出、存入、超时与多人服务器拦截场景。
+## Compatibility
+- Client-side only — no server installation needed
+- Works with chests (single and double), barrels and shulker boxes
+- Uses vanilla container clicks; does not rely on any server mod
+- The mod briefly opens each container while scanning; if a read times out it aborts automatically with a status message
+- Built for Minecraft 1.21.x Fabric (fill in your exact supported versions here)
+
+## Notes
+- Due to vanilla click mechanics, taking and depositing work in units of 1 item or a whole stack
+- Some server anti-cheats may be sensitive to rapidly opening and closing containers — test in a singleplayer world or on a trusted server first
+- The defragment result depends on where empty slots are; you may need to click it more than once to fully converge
+
+## Disclaimer & Server Use
+
+This mod is a client-side convenience tool and is not affiliated with, endorsed by, or approved by any server or its administration.
+
+- **Follow server rules first.** Many servers prohibit automation, macro-like behaviour, or third-party tools that interact with containers. Before using this mod on a server, confirm that it is allowed by the server's rules and/or ask an administrator.
+- **Anti-cheat risk.** The mod opens and closes containers rapidly while scanning. Some server anti-cheats may flag this as suspicious behaviour and could kick, mute, or ban your account. Test in a singleplayer world or on a trusted test server first.
+- **No guarantee of compatibility.** Server plugins, custom containers, inventory restrictions, and region/claim protections may break the mod or cause unexpected behaviour.
+- **Use at your own risk.** The author provides this mod "as is" without warranty of any kind. The author is not responsible for any account penalties, bans, item loss, data loss, or other damages resulting from use of this mod.
+- **You are responsible for your own actions.** If you are unsure whether a server permits this mod, do not use it there.
+
+## License
+
+MIT
+# 客户端存储终端
+
+纯客户端 Minecraft Fabric 模组：把附近的工作台变成一个统一的存储终端。
+
+右键工作台即可打开统一界面，把附近所有箱子、木桶、潜影盒聚合到一起，直接取出、存入、整理碎片，还能一键切回原版合成界面，不用一个个开箱子。
+
+服务端无需安装，仅使用原版容器交互，任何允许正常开箱的服务器都能用。
+
+## 功能
+
+- **聚合查看**：自动扫描附近的箱子（含大箱子）、木桶、潜影盒；同种物品合并显示总数；搜索框过滤；滚轮翻页；悬停查看详情
+- **取出与存入**：终端格子左键/右键取 1 个，Shift+左键取一组；背包左键/右键存 1 个，Shift+左键存一组；自动找可合并槽位或空位；物品不存在、背包满、容器满时给出提示
+- **整理碎片**：一键把容器群里的半堆同类物品合并成整组，腾出空位，不动玩家背包
+- **原版工作台**：顶部按钮直接切回原版合成界面
+
+## 命令
+
+| 命令 | 说明 |
+|---|---|
+| `/cst config` | 查看配置 |
+| `/cst config radius <1-8>` | 扫描半径 |
+| `/cst config vertical <0-4>` | 垂直范围 |
+| `/cst config timeout <5-1200>` | 读取超时 |
+| `/cst config enabled true\|false` | 启用/禁用右键触发 |
+| `/cst config reset` | 恢复默认 |
+
+配置保存在本地 `config/client_storage_terminal.json`，不上传。
+
+## 注意事项
+
+- 受原版操作限制，取放以「1 个」或「整组」为单位
+- 部分服务器反作弊可能对频繁开关容器敏感，建议先在单人存档测试
+- 整理碎片的结果取决于空位分布，可能需多次点击才能完全收敛
+
+## 免责声明与服务器使用说明
+
+本模组是纯客户端便利工具，与任何服务器及其管理方均无关联，也未获得其认可或授权。
+
+- **请优先遵守服务器规则。** 许多服务器禁止自动化、宏操作或与容器交互的第三方工具。在服务器上使用前，请确认服务器规则允许，或询问管理员。
+- **反作弊风险。** 扫描时会快速开关容器，部分反作弊可能判定为异常行为，导致踢出、禁言或封禁。建议先在单人存档或可信任的测试服验证。
+- **不保证兼容性。** 服务器插件、自定义容器、背包限制、领地保护等都可能使模组失效或产生意外行为。
+- **使用风险自负。** 本模组按「现状」提供，不附带任何担保。因使用导致的账号处罚、封禁、物品丢失、数据损坏或其他损失，作者概不负责。
+- **你对自身行为负责。** 不确定服务器是否允许时，请不要在该服务器使用。
+
+## 许可证
+
+MIT
